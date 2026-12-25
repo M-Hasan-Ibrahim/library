@@ -7,25 +7,38 @@
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
+    "lint": "eslint .",
+    "check:artifact": "node security/check-artifact.js dist",
     "test:worker": "node --test --disable-warning=ExperimentalWarning \"worker/test/*.test.mjs\"",
     "test:admin": "node --test --disable-warning=ExperimentalWarning \"test/admin/*.test.mjs\"",
-    "test:mcp": "npm --prefix mcp test"
+    "test:mcp": "npm --prefix mcp test",
+    "test:security": "node --test \"test/security/*.test.mjs\"",
+    "test:site": "node --test \"test/site/*.test.mjs\"",
+    "build:e2e": "node test/support/build-e2e.mjs",
+    "test:e2e": "npm run build:e2e && playwright test",
+    "audit:shipped": "npm audit --omit=dev --audit-level=high && npm --prefix mcp audit --omit=dev --audit-level=high",
+    "audit:all": "npm audit --audit-level=critical && npm --prefix mcp audit --audit-level=critical"
   },
   "dependencies": {
-    "@tiptap/core": "3.32.0",
-    "@tiptap/extension-blockquote": "3.32.0",
-    "@tiptap/extension-heading": "3.32.0",
-    "@tiptap/extension-list": "3.32.0",
-    "@tiptap/extensions": "3.32.0",
-    "@tiptap/pm": "3.32.0",
-    "@tiptap/react": "3.32.0",
-    "@tiptap/starter-kit": "3.32.0",
-    "pdfjs-dist": "^6.1.200",
-    "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "@tiptap/core": "3.35.3",
+    "@tiptap/extension-blockquote": "3.35.3",
+    "@tiptap/extension-heading": "3.35.3",
+    "@tiptap/extension-list": "3.35.3",
+    "@tiptap/extensions": "3.35.3",
+    "@tiptap/pm": "3.35.3",
+    "@tiptap/react": "3.35.3",
+    "@tiptap/starter-kit": "3.35.3",
+    "pdfjs-dist": "^6.5.438",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@vitejs/plugin-react": "^5.0.0",
-    "vite": "^7.0.0"
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
+    "@vitejs/plugin-react": "^6.3.1",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "vite": "^8.4.4"
   }
 }

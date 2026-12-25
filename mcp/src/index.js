@@ -92,30 +92,42 @@ function publicUrlOf(env) {
   }
 }
 
+async function handle(request, env, ctx) {
+  const publicUrl = publicUrlOf(env);
+  if (!publicUrl || !env.OAUTH_KV) {
+    console.error("library-mcp is not configured (PUBLIC_URL or OAUTH_KV)");
+    return plain(503, "Not configured\n");
+  }
+  const url = new URL(request.url);
+  // Serve only on the configured host (the OAuth metadata and resource depend on it).
+  if (url.origin !== publicUrl) return plain(404, "Not found\n");
+
+  if (CLIENT_ONLY_PATHS.has(url.pathname)) {
+    const ranges = parseCidrs(env.ALLOWED_CLIENT_CIDRS);
+    if (!ipAllowed(request.headers.get("CF-Connecting-IP"), ranges)) {
+      // The address is logged (not a secret) so a change in Anthropic's ranges is easy to spot.
+      console.warn(`Refused ${request.method} ${url.pathname}: source address ${request.headers.get("CF-Connecting-IP") ?? "unknown"} not allowed`);
+      return plain(403, "Forbidden\n");
+    }
+  }
+  if (url.pathname === "/mcp") {
+    const origin = request.headers.get("Origin");
+    const allowed = String(env.MCP_ALLOWED_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+    if (origin && !allowed.includes(origin)) return plain(403, "Origin not allowed\n");
+  }
+  return providerFor(publicUrl).fetch(request, env, ctx);
+}
+
+/** HSTS (this host only) and nosniff on every response, the OAuth library's included. */
+function withTransportHeaders(response) {
+  const secured = new Response(response.body, response);
+  secured.headers.set("Strict-Transport-Security", "max-age=31536000");
+  secured.headers.set("X-Content-Type-Options", "nosniff");
+  return secured;
+}
+
 export default {
   async fetch(request, env, ctx) {
-    const publicUrl = publicUrlOf(env);
-    if (!publicUrl || !env.OAUTH_KV) {
-      console.error("library-mcp is not configured (PUBLIC_URL or OAUTH_KV)");
-      return plain(503, "Not configured\n");
-    }
-    const url = new URL(request.url);
-    // Serve only on the configured host (the OAuth metadata and resource depend on it).
-    if (url.origin !== publicUrl) return plain(404, "Not found\n");
-
-    if (CLIENT_ONLY_PATHS.has(url.pathname)) {
-      const ranges = parseCidrs(env.ALLOWED_CLIENT_CIDRS);
-      if (!ipAllowed(request.headers.get("CF-Connecting-IP"), ranges)) {
-        // The address is logged (not a secret) so a change in Anthropic's ranges is easy to spot.
-        console.warn(`Refused ${request.method} ${url.pathname}: source address ${request.headers.get("CF-Connecting-IP") ?? "unknown"} not allowed`);
-        return plain(403, "Forbidden\n");
-      }
-    }
-    if (url.pathname === "/mcp") {
-      const origin = request.headers.get("Origin");
-      const allowed = String(env.MCP_ALLOWED_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-      if (origin && !allowed.includes(origin)) return plain(403, "Origin not allowed\n");
-    }
-    return providerFor(publicUrl).fetch(request, env, ctx);
+    return withTransportHeaders(await handle(request, env, ctx));
   },
 };

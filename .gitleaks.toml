@@ -1,0 +1,9 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Cloudflare Access audience tags: public identifiers, visible in the sign-in address"
+regexTarget = "line"
+regexes = ['''"ACCESS_AUD": "[a-f0-9]{64}"''']
+paths = ['''^(mcp/)?wrangler\.jsonc$''']
+condition = "AND"

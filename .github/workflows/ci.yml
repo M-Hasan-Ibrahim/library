@@ -1,0 +1,103 @@
+name: CI
+
+on:
+  pull_request:
+  workflow_call: # deploy.yml runs these checks before publishing main
+  schedule:
+    - cron: "23 6 * * 1" # weekly, to catch newly published advisories
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VITE_LIBRARY_API_URL: https://api.library.mh-ibrahim.com # only written into the build; no test calls it
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            mcp/package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npm --prefix mcp ci --ignore-scripts
+      - run: npm run lint
+      - run: npm run test:worker
+      - run: npm run test:mcp
+      - run: npm run test:admin
+      - run: npm run test:security
+      - run: npm run build
+      - run: npm run check:artifact
+      - run: npm run test:site
+
+  browsers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - browser: chromium
+            projects: --project=desktop --project=mobile
+          - browser: firefox
+            projects: --project=firefox
+          - browser: webkit
+            projects: --project=webkit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npm run test:e2e -- ${{ matrix.projects }}
+
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # secrets are searched for in the whole history
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      # Code that reaches visitors or runs in the Workers: high and critical block.
+      - name: Audit shipped dependencies
+        run: npm run audit:shipped
+      # Build tools as well: only critical blocks, the rest is listed in the log.
+      - name: Audit all dependencies
+        run: npm run audit:all
+
+      - name: Scan for secrets (Gitleaks)
+        env:
+          VERSION: 8.30.1
+          SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/gitleaks.tar.gz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz"
+          echo "${SHA256}  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git . --redact --no-banner
+
+      - name: Static analysis (Semgrep, zizmor)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet semgrep==1.190.0 zizmor==1.33.1
+          "$RUNNER_TEMP/venv/bin/semgrep" scan --error --metrics=off \
+            --config p/javascript --config p/react --config p/security-audit \
+            --config p/owasp-top-ten --config p/github-actions
+          "$RUNNER_TEMP/venv/bin/zizmor" --offline --min-severity medium .github

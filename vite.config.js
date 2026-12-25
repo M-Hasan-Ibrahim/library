@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import githubPages from "./security/vite-plugin-pages.js";
 
 // Two sample PDFs used by the bundled sample content and the tests. They are
 // never published: `npm run dev` serves them at /documents/, and builds include
@@ -35,5 +36,5 @@ function sampleDocuments() {
 
 export default defineConfig({
   base: "/",
-  plugins: [react(), sampleDocuments()],
+  plugins: [react(), sampleDocuments(), githubPages()],
 });

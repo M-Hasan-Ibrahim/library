@@ -1,0 +1,37 @@
+version: 2
+updates:
+  # The website and its build tools
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      vite: # the React plugin requires a matching Vite major version
+        patterns: [vite, "@vitejs/*"]
+      tiptap: # all TipTap packages must have the same version
+        patterns: ["@tiptap/*"]
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+
+  # The MCP server (merging does not deploy it)
+  - package-ecosystem: npm
+    directory: /mcp
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      mcp-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]

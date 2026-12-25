@@ -119,6 +119,7 @@ export function cleanFileName(raw) {
     name = "";
   }
   name = name.split(/[\\/]/).pop().replace(/[\u0000-\u001F\u007F]/g, "").trim().slice(0, 200);
+  name = name.toWellFormed(); // the cut may split an emoji, which could not be sent as a header later
   if (!name || name === "." || name === "..") name = "document.pdf";
   return /\.pdf$/i.test(name) ? name : `${name}.pdf`;
 }

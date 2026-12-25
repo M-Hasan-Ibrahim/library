@@ -9,7 +9,8 @@
  *   GET /files/<key>        an uploaded PDF from R2, only while a published item
  *                           uses it (files.js; Range and ?download=1)
  *
- * Only GET, HEAD and OPTIONS are accepted on these public routes.
+ * Only GET, HEAD and OPTIONS are accepted on these public routes. Plain HTTP is
+ * redirected (reads) or refused (writes), and every response carries HSTS (http.js).
  *
  * scheduled (Cron Trigger in wrangler.jsonc, hourly): removes uploaded files
  * that nothing uses, a day after their upload (files.js cleanupOrphans).
@@ -25,7 +26,7 @@
 import { handleAdmin, isAdminPath } from "./admin.js";
 import { getCategories, getItem, getItems, getLanguages, getLibrary } from "./content.js";
 import { cleanupOrphans, servePublicFile } from "./files.js";
-import { allowedOrigin, json } from "./http.js";
+import { allowedOrigin, json, plainHttpAnswer, withTransportHeaders } from "./http.js";
 import { handleIntegration, isIntegrationPath } from "./integrations.js";
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -71,45 +72,49 @@ function respond(request, status, data, extraHeaders) {
   });
 }
 
-export default {
-  async fetch(request, env) {
-    const { pathname } = new URL(request.url);
-    if (isAdminPath(pathname)) return handleAdmin(request, env, pathname);
-    if (isIntegrationPath(pathname)) return handleIntegration(request, env, pathname);
+async function handle(request, env) {
+  const { pathname } = new URL(request.url);
+  if (isAdminPath(pathname)) return handleAdmin(request, env, pathname);
+  if (isIntegrationPath(pathname)) return handleIntegration(request, env, pathname);
 
-    const cors = corsHeaders(request, env);
+  const cors = corsHeaders(request, env);
 
-    if (request.method === "OPTIONS") {
-      const headers = { ...cors };
-      if (headers["Access-Control-Allow-Origin"]) {
-        headers["Access-Control-Allow-Methods"] = "GET, HEAD, OPTIONS";
-        headers["Access-Control-Max-Age"] = "86400";
-      }
-      return new Response(null, { status: 204, headers });
+  if (request.method === "OPTIONS") {
+    const headers = { ...cors };
+    if (headers["Access-Control-Allow-Origin"]) {
+      headers["Access-Control-Allow-Methods"] = "GET, HEAD, OPTIONS";
+      headers["Access-Control-Max-Age"] = "86400";
     }
+    return new Response(null, { status: 204, headers });
+  }
 
-    if (request.method !== "GET" && request.method !== "HEAD") {
-      return respond(request, 405, { error: "Method not allowed" }, { ...cors, Allow: "GET, HEAD, OPTIONS" });
-    }
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return respond(request, 405, { error: "Method not allowed" }, { ...cors, Allow: "GET, HEAD, OPTIONS" });
+  }
 
-    if (pathname.startsWith("/files/")) {
-      try {
-        return await servePublicFile(request, env, pathname.slice("/files/".length));
-      } catch (error) {
-        console.error("File read error:", error instanceof Error ? error.message : error);
-        return respond(request, 500, { error: "Internal error" }, cors);
-      }
-    }
-
+  if (pathname.startsWith("/files/")) {
     try {
-      const data = await route(pathname, env.DB);
-      if (data === undefined) return respond(request, 404, { error: "Not found" }, cors);
-      return respond(request, 200, data, cors);
+      return await servePublicFile(request, env, pathname.slice("/files/".length));
     } catch (error) {
-      // Details go to the Worker logs only, never to the client.
-      console.error("Library API error:", error instanceof Error ? error.message : error);
+      console.error("File read error:", error instanceof Error ? error.message : error);
       return respond(request, 500, { error: "Internal error" }, cors);
     }
+  }
+
+  try {
+    const data = await route(pathname, env.DB);
+    if (data === undefined) return respond(request, 404, { error: "Not found" }, cors);
+    return respond(request, 200, data, cors);
+  } catch (error) {
+    // Details go to the Worker logs only, never to the client.
+    console.error("Library API error:", error instanceof Error ? error.message : error);
+    return respond(request, 500, { error: "Internal error" }, cors);
+  }
+}
+
+export default {
+  async fetch(request, env) {
+    return withTransportHeaders(plainHttpAnswer(request, env) ?? (await handle(request, env)));
   },
 
   async scheduled(controller, env) {
