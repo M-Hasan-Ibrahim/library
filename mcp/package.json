@@ -7,7 +7,7 @@
     "test": "node --import ./test/support/register.mjs --test --disable-warning=ExperimentalWarning \"test/*.test.mjs\""
   },
   "dependencies": {
-    "@cloudflare/workers-oauth-provider": "1.2.4"
+    "@cloudflare/workers-oauth-provider": "1.5.0"
   },
   "devDependencies": {
     "@modelcontextprotocol/sdk": "1.32.3"
