@@ -109,6 +109,7 @@ worker/                        API (Cloudflare Worker) and its tests
   src/integrations.js          Draft-only integration API (see "Drafts from Claude")
   tools/integration-token.mjs  Generates an integration token and its digest
 mcp/                           Remote MCP server for Claude.ai (separate Worker; mcp/README.md)
+security/                      Content-Security-Policy and the check of published files
 migrations/                    Versioned database migrations
 db/                            Schema reference and initial data import
 ```
@@ -156,13 +157,34 @@ Claude.ai custom connector
 - The admin sign-in (Cloudflare Access) is separate: neither credential works on
   `/api/admin/*`.
 
-## Tests
+## Tests and security
 
 ```bash
-npm run test:worker   # API tests (run locally, no network)
-npm run test:admin    # editor model tests
-npm run test:mcp      # MCP server tests (needs `npm --prefix mcp install` once)
+npm ci --ignore-scripts && npm --prefix mcp ci --ignore-scripts
+npm run lint
+npm run test:worker     # API tests (run locally, no network)
+npm run test:mcp        # MCP server tests
+npm run test:admin      # editor model tests
+npm run test:security   # policy, publish check, HTTPS
+npm run build && npm run check:artifact && npm run test:site   # the built site
+npx playwright install chromium firefox webkit                 # once
+npm run test:e2e        # visitor and admin tests in four browsers, on a local API
+npm run audit:all       # known vulnerabilities in dependencies
 ```
+
+A pull request runs all of these and the security scanners; `main` is published only
+if they pass. Dependabot proposes library updates every week.
+
+- The production build has a strict Content-Security-Policy. Before using a script, font,
+  image, embed or API from another site, add its origin in `security/csp.js`, or the
+  browser will block it. A PDF hosted on another site can be linked to but not previewed;
+  upload it instead.
+- Everything in `public/` is published. The deploy stops if an unexpected file type ends
+  up there; the allowed types are in `security/check-artifact.js`.
+- `.npmrc` blocks install scripts and package versions less than a week old.
+- Merging a dependency update does not deploy the Workers; they are deployed by hand.
+
+See [SECURITY_AUDIT.md](SECURITY_AUDIT.md) for the latest audit.
 
 ## Recovery
 

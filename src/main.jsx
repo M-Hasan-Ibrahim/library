@@ -1,3 +1,4 @@
+import "./lib/requireHttps.js"; // first: before anything is requested
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.jsx";

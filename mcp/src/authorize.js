@@ -33,7 +33,7 @@ const NONCE_SECONDS = 600;
 const escapeHtml = (value) =>
   String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-function pageHeaders(extra = {}) {
+function pageHeaders(styleNonce, extra = {}) {
   return {
     "Content-Type": "text/html; charset=utf-8",
     "Cache-Control": "no-store",
@@ -45,20 +45,21 @@ function pageHeaders(extra = {}) {
     // (with the OAuth query) to any other site. The redirects add "no-referrer" (see decide()).
     "Referrer-Policy": "same-origin",
     // form-action also covers the redirect after the POST in some browsers.
-    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self' https://claude.ai; frame-ancestors 'none'; base-uri 'none'",
+    "Content-Security-Policy": `default-src 'none'; style-src 'nonce-${styleNonce}'; form-action 'self' https://claude.ai; frame-ancestors 'none'; base-uri 'none'`,
     ...extra,
   };
 }
 
 function page(status, title, bodyHtml, extraHeaders) {
+  const styleNonce = randomNonce(); // only this page's own <style> applies
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${escapeHtml(title)}</title><style>
+<title>${escapeHtml(title)}</title><style nonce="${styleNonce}">
 body{font:16px/1.5 system-ui,sans-serif;margin:0;background:#f6f5f2;color:#1d1d1b}main{max-width:32rem;margin:10vh auto;padding:2rem;background:#fff;border-radius:12px;box-shadow:0 1px 3px #0002}
 h1{font-size:1.3rem;margin:0 0 1rem}ul{padding-left:1.2rem}.muted{color:#5f5f5a;font-size:.9rem}.row{display:flex;gap:.75rem;margin-top:1.5rem}
 button{font:inherit;padding:.6rem 1.2rem;border-radius:8px;border:1px solid #1d1d1b;cursor:pointer}button.primary{background:#1d1d1b;color:#fff}
 @media (prefers-color-scheme:dark){body{background:#151514;color:#eee}main{background:#222220}.muted{color:#aaa}button{border-color:#eee;background:#222220;color:#eee}button.primary{background:#eee;color:#151514}}
 </style></head><body><main><h1>${escapeHtml(title)}</h1>${bodyHtml}</main></body></html>`;
-  return new Response(html, { status, headers: pageHeaders(extraHeaders) });
+  return new Response(html, { status, headers: pageHeaders(styleNonce, extraHeaders) });
 }
 
 const errorPage = (status, message) => page(status, "Library drafts", `<p>${escapeHtml(message)}</p>`);

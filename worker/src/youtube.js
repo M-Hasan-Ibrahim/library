@@ -46,7 +46,7 @@ const httpsUrl = (value, pattern) => (typeof value === "string" && pattern.test(
 
 function bestThumbnail(thumbnails) {
   for (const size of ["maxres", "standard", "high", "medium", "default"]) {
-    const url = httpsUrl(thumbnails?.[size]?.url, /^https:\/\/[a-z0-9.-]*ytimg\.com\//);
+    const url = httpsUrl(thumbnails?.[size]?.url, /^https:\/\/(?:[a-z0-9-]+\.)*ytimg\.com\//);
     if (url) return url;
   }
   return null;
@@ -125,7 +125,7 @@ async function fromOEmbed(videoId, fetchImpl) {
     channelTitle: text(data.author_name, 200).trim() || null,
     channelId: null,
     channelUrl: httpsUrl(data.author_url, /^https:\/\/(www\.)?youtube\.com\/[^\s]+$/),
-    thumbnailUrl: httpsUrl(data.thumbnail_url, /^https:\/\/[a-z0-9.-]*ytimg\.com\//),
+    thumbnailUrl: httpsUrl(data.thumbnail_url, /^https:\/\/(?:[a-z0-9-]+\.)*ytimg\.com\//),
     publishedAt: null,
     language: null,
     // Without the Data API key, YouTube does not provide these.

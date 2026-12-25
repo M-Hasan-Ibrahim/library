@@ -4,6 +4,7 @@ import { adminFileAccess } from "./client.js";
 import DeletedItems from "./DeletedItems.jsx";
 import NewItem from "./NewItem.jsx";
 import "./admin.css";
+import "./editorBase.css"; // after admin.css, as when TipTap added it to the page itself
 
 /**
  * The admin's content of the reading panel (Edit mode, or an admin panel):

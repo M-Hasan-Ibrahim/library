@@ -21,6 +21,7 @@ import {
   SectionIcon,
   UndoIcon,
 } from "./icons.jsx";
+import useBlockOutlines from "./useBlockOutlines.js";
 
 /**
  * One continuous document, edited like a word processor, with the reading
@@ -82,6 +83,7 @@ export default function DocumentEditor({ initialBlocks, onChange, dir = "ltr", l
     extensions: documentExtensions({ makeId, onLink: () => openLinkRef.current(), placeholder }),
     content: blocksToDoc(initialBlocks),
     shouldRerenderOnTransaction: false,
+    injectCSS: false, // the CSP blocks inline styles: see editorBase.css
     editorProps: {
       attributes: { class: "doc-page rich-text", role: "textbox", "aria-multiline": "true", "aria-label": label, spellcheck: "true" },
       // ProseMirror swallows Escape, so the panel would never hear it. Hand it
@@ -182,6 +184,8 @@ export default function DocumentEditor({ initialBlocks, onChange, dir = "ltr", l
     setLinkEditor(null);
   };
 
+  useBlockOutlines(problems ? [...problems.keys()].filter((id) => /^[a-z0-9-]+$/i.test(id)) : []);
+
   if (!editor || !state) return <div className="doc-editor doc-editor--loading" />;
 
   const run = (command) => command(editor.chain().focus()).run();
@@ -189,7 +193,6 @@ export default function DocumentEditor({ initialBlocks, onChange, dir = "ltr", l
     if (value === "paragraph") run((c) => c.setParagraph());
     else run((c) => c.setHeading({ level: Number(value) }));
   };
-  const invalidIds = problems ? [...problems.keys()].filter((id) => /^[a-z0-9-]+$/i.test(id)) : [];
 
   return (
     <div className="doc-editor">
@@ -344,9 +347,6 @@ export default function DocumentEditor({ initialBlocks, onChange, dir = "ltr", l
         )}
       </div>
 
-      {invalidIds.length > 0 && (
-        <style>{invalidIds.map((id) => `.doc-page [data-block-id="${id}"]`).join(",\n") + " { outline: 2px solid var(--error); outline-offset: 4px; border-radius: 4px; }"}</style>
-      )}
       {problems && problems.size > 0 && (
         <ul className="editor-error-list doc-problems" lang="en">
           {[...problems.entries()].map(([id, messages]) => (

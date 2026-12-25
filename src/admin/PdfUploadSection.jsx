@@ -189,7 +189,7 @@ export default function PdfUploadSection({ form, onForm, errors, ids }) {
             value={form.fileUrl}
           />
           <p className="editor-hint" id={`${ids.fileUrl}-hint`}>
-            A file already on this site (documents/…) or at an https:// address.
+            A file already on this site (documents/…) or at an https:// address. Files on other sites can only be downloaded: the preview needs an upload.
           </p>
         </div>
       </details>
